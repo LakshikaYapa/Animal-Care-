@@ -25,22 +25,38 @@ pipeline {
                     passwordVariable: 'DOCKERHUB_TOKEN'
                 )]) {
                     sh '''
-                        set +x
-                        export DOCKER_CONFIG="$(mktemp -d)"
-                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+    set +x
 
-                        printf '%s' "$DOCKERHUB_TOKEN" |
-                            docker login --username "$DOCKERHUB_USER" --password-stdin
+    # Keep the Docker endpoint that worked during the image checks.
+    if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "${DOCKER_HOST:-}" ]; then
+        docker_host=$(docker context inspect "$(docker context show)" \
+            --format '{{.Endpoints.docker.Host}}')
+    else
+        docker_host="$DOCKER_HOST"
+    fi
 
-                        frontend_target="$DOCKERHUB_NAMESPACE/pawcare-frontend:latest"
-                        backend_target="$DOCKERHUB_NAMESPACE/pawcare-backend:latest"
+    unset DOCKER_CONTEXT
+    export DOCKER_HOST="$docker_host"
 
-                        docker tag "$FRONTEND_IMAGE" "$frontend_target"
-                        docker tag "$BACKEND_IMAGE" "$backend_target"
+    # Store Docker Hub credentials in a temporary directory.
+    DOCKER_CONFIG=$(mktemp -d)
+    export DOCKER_CONFIG
+    trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 
-                        docker push "$frontend_target"
-                        docker push "$backend_target"
-                    '''
+    printf 'Using Docker endpoint: %s\\n' "$DOCKER_HOST"
+
+    printf '%s' "$DOCKERHUB_TOKEN" |
+        docker login --username "$DOCKERHUB_USER" --password-stdin
+
+    frontend_target="$DOCKERHUB_NAMESPACE/pawcare-frontend:latest"
+    backend_target="$DOCKERHUB_NAMESPACE/pawcare-backend:latest"
+
+    docker tag "$FRONTEND_IMAGE" "$frontend_target"
+    docker tag "$BACKEND_IMAGE" "$backend_target"
+
+    docker push "$frontend_target"
+    docker push "$backend_target"
+'''
                 }
             }
         }
