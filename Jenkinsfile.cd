@@ -4,7 +4,7 @@ pipeline {
     environment {
         FRONTEND_IMAGE = 'pawcare-frontend:latest'
         BACKEND_IMAGE = 'pawcare-backend:latest'
-        DOCKERHUB_NAMESPACE = 'your-dockerhub-username'
+        DOCKERHUB_NAMESPACE = 'senura2002'
     }
 
     stages {
@@ -20,7 +20,7 @@ pipeline {
         stage('Push PawCare images to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
+                    credentialsId: 'DockerHub',
                     usernameVariable: 'DOCKERHUB_USER',
                     passwordVariable: 'DOCKERHUB_TOKEN'
                 )]) {
@@ -32,11 +32,14 @@ pipeline {
                         printf '%s' "$DOCKERHUB_TOKEN" |
                             docker login --username "$DOCKERHUB_USER" --password-stdin
 
-                        docker tag "$FRONTEND_IMAGE" "$DOCKERHUB_NAMESPACE/pawcare-frontend:latest"
-                        docker tag "$BACKEND_IMAGE" "$DOCKERHUB_NAMESPACE/pawcare-backend:latest"
+                        frontend_target="$DOCKERHUB_NAMESPACE/pawcare-frontend:latest"
+                        backend_target="$DOCKERHUB_NAMESPACE/pawcare-backend:latest"
 
-                        docker push "$DOCKERHUB_NAMESPACE/pawcare-frontend:latest"
-                        docker push "$DOCKERHUB_NAMESPACE/pawcare-backend:latest"
+                        docker tag "$FRONTEND_IMAGE" "$frontend_target"
+                        docker tag "$BACKEND_IMAGE" "$backend_target"
+
+                        docker push "$frontend_target"
+                        docker push "$backend_target"
                     '''
                 }
             }
