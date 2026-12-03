@@ -1,0 +1,45 @@
+pipeline {
+    agent any
+
+    environment {
+        FRONTEND_IMAGE = 'pawcare-frontend:latest'
+        BACKEND_IMAGE = 'pawcare-backend:latest'
+        DOCKERHUB_NAMESPACE = 'your-dockerhub-username'
+    }
+
+    stages {
+        stage('Check PawCare images') {
+            steps {
+                sh '''
+                    docker image inspect "$FRONTEND_IMAGE" > /dev/null
+                    docker image inspect "$BACKEND_IMAGE" > /dev/null
+                '''
+            }
+        }
+
+        stage('Push PawCare images to Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKERHUB_USER',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
+                )]) {
+                    sh '''
+                        set +x
+                        export DOCKER_CONFIG="$(mktemp -d)"
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        printf '%s' "$DOCKERHUB_TOKEN" |
+                            docker login --username "$DOCKERHUB_USER" --password-stdin
+
+                        docker tag "$FRONTEND_IMAGE" "$DOCKERHUB_NAMESPACE/pawcare-frontend:latest"
+                        docker tag "$BACKEND_IMAGE" "$DOCKERHUB_NAMESPACE/pawcare-backend:latest"
+
+                        docker push "$DOCKERHUB_NAMESPACE/pawcare-frontend:latest"
+                        docker push "$DOCKERHUB_NAMESPACE/pawcare-backend:latest"
+                    '''
+                }
+            }
+        }
+    }
+}
