@@ -1,6 +1,5 @@
 pipeline {
-    // කලින් jenkinsfile එකේ තිබුණ agent label එක හෝ 'any'
-    agent { label 'rootless-docker' }
+    agent any
 
     environment {
         DOCKERHUB_NAMESPACE = 'senura2002'
@@ -20,14 +19,15 @@ pipeline {
                 sh '''
                     set +x
                     if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "${DOCKER_HOST:-}" ]; then
-                        docker_host=$(docker context inspect "$(docker context show)" --format '{{.Endpoints.docker.Host}}')
-                        unset DOCKER_CONTEXT
-                        export DOCKER_HOST="$docker_host"
+                        docker_host=$(docker context inspect "$(docker context show)" \
+                            --format '{{.Endpoints.docker.Host}}')
+                    else
+                        docker_host="$DOCKER_HOST"
                     fi
+                    unset DOCKER_CONTEXT
+                    export DOCKER_HOST="$docker_host"
 
-                    # Host එකේ Node 24 නැති වුණත් Docker container එක ඇතුළේ tests run කරනවා
-                    docker run --rm -v "$PWD/frontend:/app" -w /app node:24-bookworm-slim \
-                        sh -c "npm ci && npm test"
+                    docker run --rm -v "$PWD/frontend:/app:ro" -w /app node:24-bookworm-slim npm test
                 '''
             }
         }
@@ -37,12 +37,14 @@ pipeline {
                 sh '''
                     set +x
                     if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "${DOCKER_HOST:-}" ]; then
-                        docker_host=$(docker context inspect "$(docker context show)" --format '{{.Endpoints.docker.Host}}')
-                        unset DOCKER_CONTEXT
-                        export DOCKER_HOST="$docker_host"
+                        docker_host=$(docker context inspect "$(docker context show)" \
+                            --format '{{.Endpoints.docker.Host}}')
+                    else
+                        docker_host="$DOCKER_HOST"
                     fi
+                    unset DOCKER_CONTEXT
+                    export DOCKER_HOST="$docker_host"
 
-                    # Backend & Frontend images build කරලා latest සහ BUILD_NUMBER දෙකෙන්ම tag කරනවා
                     docker build -t "${BACKEND_IMAGE}:latest" -t "${BACKEND_IMAGE}:${BUILD_NUMBER}" ./Backend
                     docker build -t "${FRONTEND_IMAGE}:latest" -t "${FRONTEND_IMAGE}:${BUILD_NUMBER}" ./frontend
                 '''
@@ -59,16 +61,22 @@ pipeline {
                     sh '''
                         set +x
                         if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "${DOCKER_HOST:-}" ]; then
-                            docker_host=$(docker context inspect "$(docker context show)" --format '{{.Endpoints.docker.Host}}')
-                            unset DOCKER_CONTEXT
-                            export DOCKER_HOST="$docker_host"
+                            docker_host=$(docker context inspect "$(docker context show)" \
+                                --format '{{.Endpoints.docker.Host}}')
+                        else
+                            docker_host="$DOCKER_HOST"
                         fi
+                        unset DOCKER_CONTEXT
+                        export DOCKER_HOST="$docker_host"
 
                         DOCKER_CONFIG=$(mktemp -d)
                         export DOCKER_CONFIG
                         trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 
-                        printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
+                        printf 'Using Docker endpoint: %s\\n' "$DOCKER_HOST"
+
+                        printf '%s' "$DOCKERHUB_TOKEN" |
+                            docker login --username "$DOCKERHUB_USER" --password-stdin
 
                         docker push "${BACKEND_IMAGE}:latest"
                         docker push "${BACKEND_IMAGE}:${BUILD_NUMBER}"
