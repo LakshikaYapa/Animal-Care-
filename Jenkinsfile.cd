@@ -1,23 +1,55 @@
 pipeline {
-    agent any
+    // කලින් jenkinsfile එකේ තිබුණ agent label එක හෝ 'any'
+    agent { label 'rootless-docker' }
 
     environment {
-        FRONTEND_IMAGE = 'pawcare-frontend:latest'
-        BACKEND_IMAGE = 'pawcare-backend:latest'
         DOCKERHUB_NAMESPACE = 'senura2002'
+        FRONTEND_IMAGE = "${DOCKERHUB_NAMESPACE}/pawcare-frontend"
+        BACKEND_IMAGE  = "${DOCKERHUB_NAMESPACE}/pawcare-backend"
     }
 
     stages {
-        stage('Check PawCare images') {
+        stage('Checkout & Info') {
+            steps {
+                sh 'git log -1 --oneline'
+            }
+        }
+
+        stage('Test Frontend') {
             steps {
                 sh '''
-                    docker image inspect "$FRONTEND_IMAGE" > /dev/null
-                    docker image inspect "$BACKEND_IMAGE" > /dev/null
+                    set +x
+                    if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "${DOCKER_HOST:-}" ]; then
+                        docker_host=$(docker context inspect "$(docker context show)" --format '{{.Endpoints.docker.Host}}')
+                        unset DOCKER_CONTEXT
+                        export DOCKER_HOST="$docker_host"
+                    fi
+
+                    # Host එකේ Node 24 නැති වුණත් Docker container එක ඇතුළේ tests run කරනවා
+                    docker run --rm -v "$PWD/frontend:/app" -w /app node:24-bookworm-slim \
+                        sh -c "npm ci && npm test"
                 '''
             }
         }
 
-        stage('Push PawCare images to Docker Hub') {
+        stage('Build Docker Images') {
+            steps {
+                sh '''
+                    set +x
+                    if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "${DOCKER_HOST:-}" ]; then
+                        docker_host=$(docker context inspect "$(docker context show)" --format '{{.Endpoints.docker.Host}}')
+                        unset DOCKER_CONTEXT
+                        export DOCKER_HOST="$docker_host"
+                    fi
+
+                    # Backend & Frontend images build කරලා latest සහ BUILD_NUMBER දෙකෙන්ම tag කරනවා
+                    docker build -t "${BACKEND_IMAGE}:latest" -t "${BACKEND_IMAGE}:${BUILD_NUMBER}" ./Backend
+                    docker build -t "${FRONTEND_IMAGE}:latest" -t "${FRONTEND_IMAGE}:${BUILD_NUMBER}" ./frontend
+                '''
+            }
+        }
+
+        stage('Push to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'DockerHub',
@@ -25,38 +57,24 @@ pipeline {
                     passwordVariable: 'DOCKERHUB_TOKEN'
                 )]) {
                     sh '''
-    set +x
+                        set +x
+                        if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "${DOCKER_HOST:-}" ]; then
+                            docker_host=$(docker context inspect "$(docker context show)" --format '{{.Endpoints.docker.Host}}')
+                            unset DOCKER_CONTEXT
+                            export DOCKER_HOST="$docker_host"
+                        fi
 
-    # Keep the Docker endpoint that worked during the image checks.
-    if [ -n "${DOCKER_CONTEXT:-}" ] || [ -z "${DOCKER_HOST:-}" ]; then
-        docker_host=$(docker context inspect "$(docker context show)" \
-            --format '{{.Endpoints.docker.Host}}')
-    else
-        docker_host="$DOCKER_HOST"
-    fi
+                        DOCKER_CONFIG=$(mktemp -d)
+                        export DOCKER_CONFIG
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 
-    unset DOCKER_CONTEXT
-    export DOCKER_HOST="$docker_host"
+                        printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
 
-    # Store Docker Hub credentials in a temporary directory.
-    DOCKER_CONFIG=$(mktemp -d)
-    export DOCKER_CONFIG
-    trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-
-    printf 'Using Docker endpoint: %s\\n' "$DOCKER_HOST"
-
-    printf '%s' "$DOCKERHUB_TOKEN" |
-        docker login --username "$DOCKERHUB_USER" --password-stdin
-
-    frontend_target="$DOCKERHUB_NAMESPACE/pawcare-frontend:latest"
-    backend_target="$DOCKERHUB_NAMESPACE/pawcare-backend:latest"
-
-    docker tag "$FRONTEND_IMAGE" "$frontend_target"
-    docker tag "$BACKEND_IMAGE" "$backend_target"
-
-    docker push "$frontend_target"
-    docker push "$backend_target"
-'''
+                        docker push "${BACKEND_IMAGE}:latest"
+                        docker push "${BACKEND_IMAGE}:${BUILD_NUMBER}"
+                        docker push "${FRONTEND_IMAGE}:latest"
+                        docker push "${FRONTEND_IMAGE}:${BUILD_NUMBER}"
+                    '''
                 }
             }
         }
