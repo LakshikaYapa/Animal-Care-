@@ -6,7 +6,7 @@ variable "location" {
 
 variable "resource_group_name" {
   type    = string
-  default = "pawcare-rg"
+  default = "pawcare-tf-rg"
 }
 
 variable "vm_name" {
