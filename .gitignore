@@ -10,4 +10,8 @@ dist/
 !.env.example
 
 # Logs
-*.log
+*.log# Terraform
+.terraform/
+*.tfstate
+.tfstate.
+*.tfvars
