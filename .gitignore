@@ -15,3 +15,7 @@ dist/
 *.tfstate
 .tfstate.
 *.tfvars
+
+# Ansible dynamic inventory & Jenkins agent
+ansible/inventory.ini
+agent.jar
