@@ -76,7 +76,7 @@ function Home() {
   return (
     <main className="w-full px-3 sm:px-5 lg:px-8">
       <header className="flex items-center justify-between gap-4 border-b border-[#18372e]/10 py-5">
-        <a className="flex items-center gap-3 focus-visible:outline-[#386844]" href="#"><span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#e4edda] text-xl" aria-hidden="true">{String.fromCodePoint(0x1F43E)}</span><span><span className="block text-xl font-bold tracking-[-1px]">PawCare</span><span className="block text-[9px] font-medium tracking-[2px] text-[#52655c]">KINDNESS IN ACTION</span></span></a>
+        <a className="flex items-center gap-3 focus-visible:outline-[#386844]" href="#"><span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#e4edda] text-xl" aria-hidden="true">{String.fromCodePoint(0x1F43E)}</span><span><span className="block text-xl font-bold tracking-[-1px]"><AnimalCare></AnimalCare></span><span className="block text-[9px] font-medium tracking-[2px] text-[#52655c]">KINDNESS IN ACTION</span></span></a>
         <nav className="flex items-center gap-2 text-sm sm:gap-5" aria-label="Main navigation">
           <a className="hidden hover:underline focus-visible:outline-[#386844] sm:block" href="#get-started">Ways to help</a>
           {isLoading ? (
