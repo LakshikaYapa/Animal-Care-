@@ -5,7 +5,7 @@ pipeline {
         DOCKERHUB_NAMESPACE = 'senura2002'
         FRONTEND_IMAGE = "${DOCKERHUB_NAMESPACE}/pawcare-frontend"
         BACKEND_IMAGE  = "${DOCKERHUB_NAMESPACE}/pawcare-backend"
-        TF_STATE_PATH  = '/var/lib/jenkins/pawcare.tfstate'
+        TF_STATE_PATH  = '/home/user/pawcare.tfstate'
         ANSIBLE_HOST_KEY_CHECKING = 'False'
     }
 
